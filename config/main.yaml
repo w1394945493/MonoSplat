@@ -57,9 +57,9 @@ train:
 
 test:
   output_path: outputs/test # todo test时，结果保存在此路径下
-  compute_scores: false
+  compute_scores: true
   eval_time_skip_steps: 0
-  save_image: true
+  save_image: false
   save_video: false
 
 seed: 111123

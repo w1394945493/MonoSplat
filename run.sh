@@ -100,11 +100,8 @@ CUDA_VISIBLE_DEVICES=7 python /home/lianghao/wangyushen/Projects/MonoSplat/src/m
     train.print_log_every_n_steps=100 \
     wandb.project=monosplat_3_112x200 \
     output_dir=/home/lianghao/wangyushen/data/wangyushen/Output/mono_splat/nuscenes/train_3_112x200 \
-    checkpointing.pretrained_model=/home/lianghao/wangyushen/data/wangyushen/Output/mono_splat/nuscenes/train_3_112x200/checkpoints/epoch_0-step_5000.ckpt \
-    checkpointing.load=/home/lianghao/wangyushen/data/wangyushen/Output/mono_splat/nuscenes/train_3_112x200/checkpoints/epoch_0-step_5000.ckpt \
-
-
-
+    checkpointing.pretrained_model=/home/lianghao/wangyushen/data/wangyushen/Output/mono_splat/nuscenes/train_3_112x200/checkpoints/epoch_0-step_15000.ckpt \
+    checkpointing.load=/home/lianghao/wangyushen/data/wangyushen/Output/mono_splat/nuscenes/train_3_112x200/checkpoints/epoch_0-step_15000.ckpt \
 
 
 
@@ -121,6 +118,7 @@ CUDA_VISIBLE_DEVICES=2,3,4,5,6,7 python /home/lianghao/wangyushen/Projects/MonoS
     wandb.mode=disabled \
     test.save_image=false \
 
+#? 加载了epoch_63-step_300000.ckpt，训练100000迭代步
 CUDA_VISIBLE_DEVICES=7 python /home/lianghao/wangyushen/Projects/MonoSplat/src/main.py \
     +experiment=nuscences \
     mode=test \
@@ -129,6 +127,20 @@ CUDA_VISIBLE_DEVICES=7 python /home/lianghao/wangyushen/Projects/MonoSplat/src/m
     dataset.resolution=[112,200] \
     data_loader.test.batch_size=1 \
     data_loader.test.num_workers=4 \
+    test.output_path=/home/lianghao/wangyushen/data/wangyushen/Output/mono_splat/test_nuScence_9_112x200 \
+    test.compute_scores=true \
+    wandb.mode=disabled \
+    test.save_image=false \
+
+#? 未加载epoch_63-step_300000.ckpt，训练100000迭代步
+CUDA_VISIBLE_DEVICES=4,5,6,7 python /home/lianghao/wangyushen/Projects/MonoSplat/src/main.py \
+    +experiment=nuscences \
+    mode=test \
+    checkpointing.load=/home/lianghao/wangyushen/data/wangyushen/Output/mono_splat/nuscenes/train_3_112x200/checkpoints/epoch_0-step_100000.ckpt \
+    dataset.name=nuscences \
+    dataset.resolution=[112,200] \
+    data_loader.test.batch_size=1 \
+    data_loader.test.num_workers=8 \
     test.output_path=/home/lianghao/wangyushen/data/wangyushen/Output/mono_splat/test_nuScence_9_112x200 \
     test.compute_scores=true \
     wandb.mode=disabled \

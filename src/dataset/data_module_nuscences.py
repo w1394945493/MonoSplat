@@ -34,8 +34,8 @@ class DataModuleForNuScences(LightningDataModule):
     def train_dataloader(self):
         train_dataset = nuScenesDataset(
             self.dataset_cfg.resolution,
-            # split = "demo",
-            split = "train",
+            split = "demo",
+            # split = "train",
             use_center=self.dataset_cfg.use_center,
             use_first=self.dataset_cfg.use_first,
             use_last = self.dataset_cfg.use_last,
@@ -53,9 +53,9 @@ class DataModuleForNuScences(LightningDataModule):
 
         val_dataset = nuScenesDataset(
             self.dataset_cfg.resolution,
-            # split = "demo",
+            split = "demo",
             # split = 'test',
-            split = 'val',
+            # split = 'val',
             use_center=self.dataset_cfg.use_center,
             use_first=self.dataset_cfg.use_first,
             use_last = self.dataset_cfg.use_last,
@@ -72,8 +72,8 @@ class DataModuleForNuScences(LightningDataModule):
     def test_dataloader(self):
         test_dataset = nuScenesDataset(
             self.dataset_cfg.resolution,
-            # split = "demo",
-            split = "test",
+            split = "demo",
+            # split = "test",
             use_center=self.dataset_cfg.use_center,
             use_first=self.dataset_cfg.use_first,
             use_last = self.dataset_cfg.use_last,

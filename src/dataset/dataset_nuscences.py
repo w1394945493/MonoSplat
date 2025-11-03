@@ -171,7 +171,7 @@ class nuScenesDataset(Dataset):
             # for evaluation
             self.bin_tokens = json.load(open(osp.join(self.data_root, self.data_version, "bins_val_3.2m.json")))["bins"] # todo len -> 30080
             # mini test
-            self.bin_tokens = self.bin_tokens[0::14][:10]
+            # self.bin_tokens = self.bin_tokens[0::14][:10]
         elif split == "demo": # todo 跑demo.py脚本时用
             # super mini test
             self.bin_tokens = bins_demo

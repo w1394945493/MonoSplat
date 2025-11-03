@@ -216,8 +216,8 @@ class ModelWrapper(LightningModule):
         # todo ---------------------------#
         # todo batch size获取
         batch: BatchedExample = self.data_shim(batch)
-        b, v, _, h, w = batch["target"]["image"].shape
-        assert b == 1 # todo：batch应为1
+        b, v, c, h, w = batch["target"]["image"].shape
+        # assert b == 1 # todo：bs只能为1
 
         # todo ---------------------------#
         # todo 推理
@@ -227,7 +227,7 @@ class ModelWrapper(LightningModule):
                 batch["context"],
                 self.global_step, # todo：0
                 deterministic=False,
-            ) # todo：(主要)
+            ) # todo：(主要) eg.gaussians.means.shape: (bs,N,3)
         with self.benchmarker.time("decoder", num_calls=v):
             output = self.decoder.forward(
                 gaussians,
@@ -237,32 +237,45 @@ class ModelWrapper(LightningModule):
                 batch["target"]["far"],
                 (h, w),
                 depth_mode=None,
-            ) # todo：output：imgs
+            ) # todo：output：imgs output.color.shape: (bs,V,3,h,w)
 
-        (scene,) = batch["scene"]
+        # (scene,) = batch["scene"]
         name = get_cfg()["wandb"]["name"]
         path = self.test_cfg.output_path / name
-        images_prob = output.color[0]
-        rgb_gt = batch["target"]["image"][0]
+        # todo ---------------------------#
+        # images_prob = output.color[0] # todo (V,3,h,w)
+        # rgb_gt = batch["target"]["image"][0] # todo (V,3,h,w)
 
         # todo ---------------------------#
         # todo 可视化结果保存
         # Save images.
         if self.test_cfg.save_image:
-            for index, color in zip(batch["target"]["index"][0], images_prob):
-                # todo save_image: 创建结果保存路径
-                save_image(color, path / scene / f"color/{index:0>6}.png")
-                color_gt = rgb_gt[index]
-                save_image(color_gt, path / scene / f"color/{index:0>6}_gt.png")
+            for b_i in range(b):
+                scene = batch["scene"][b_i]
 
+                images_prob = output.color[b_i]
+                rgb_gt = batch["target"]["image"][b_i]
+                bs_index = batch["target"]["index"][b_i]
 
+                for index, color in zip(bs_index, images_prob):
+                    # todo save_image: 创建结果保存路径
+                    save_image(color, path / scene / f"color/{index:0>6}.png")
+                    color_gt = rgb_gt[index]
+                    save_image(color_gt, path / scene / f"color/{index:0>6}_gt.png")
+
+                # if self.test_cfg.save_video:
+                #     frame_str = "_".join([str(x.item()) for x in batch["context"]["index"][b_i]])
+                #     save_video( [a for a in images_prob], path / "video" / f"{scene}_frame_{frame_str}.mp4",)
         # save video
         if self.test_cfg.save_video:
-            frame_str = "_".join([str(x.item()) for x in batch["context"]["index"][0]])
-            save_video(
-                [a for a in images_prob],
-                path / "video" / f"{scene}_frame_{frame_str}.mp4",
-            )
+            for b_i in range(b):
+                scene = batch["scene"][b_i]
+                images_prob = output.color[b_i]
+                frame_str = "_".join([str(x.item()) for x in batch["context"]["index"][b_i]])
+                save_video(
+                    [a for a in images_prob],
+                    path / "video" / f"{scene}_frame_{frame_str}.mp4",
+                )
         # todo ---------------------------#
         # todo 指标计算
         # compute scores
@@ -270,7 +283,9 @@ class ModelWrapper(LightningModule):
             if batch_idx < self.test_cfg.eval_time_skip_steps:
                 self.time_skip_steps_dict["encoder"] += 1
                 self.time_skip_steps_dict["decoder"] += v
-            rgb = images_prob
+            # rgb = images_prob
+            rgb = rearrange(output.color,'b v c h w -> (b v) c h w')
+            rgb_gt = rearrange(batch["target"]["image"],'b v c h w -> (b v) c h w')
 
             if f"psnr" not in self.test_step_outputs:
                 self.test_step_outputs[f"psnr"] = []
@@ -397,7 +412,7 @@ class ModelWrapper(LightningModule):
     @rank_zero_only
     def validation_step(self, batch, batch_idx):
         batch: BatchedExample = self.data_shim(batch)
-
+        # ? 评估仅单卡评估
         # if self.global_rank == 0:
         #     print(
         #         f"validation step {self.global_step}; "
@@ -407,7 +422,7 @@ class ModelWrapper(LightningModule):
 
         # Render Gaussians.
         b, _, _, h, w = batch["target"]["image"].shape
-        assert b == 1
+        # assert b == 1
         gaussians_softmax = self.encoder(
             batch["context"],
             self.global_step,
@@ -421,20 +436,30 @@ class ModelWrapper(LightningModule):
             batch["target"]["far"],
             (h, w),
         )
-        rgb_softmax = output_softmax.color[0]
 
+        # rgb_softmax = output_softmax.color[0]
         # Compute validation metrics.
-        rgb_gt = batch["target"]["image"][0]
-        for tag, rgb in zip(
-            ("val",), (rgb_softmax,)
-        ):
-            psnr = compute_psnr(rgb_gt, rgb).mean()
-            self.log(f"val/psnr_{tag}", psnr)
-            lpips = compute_lpips(rgb_gt, rgb).mean()
-            self.log(f"val/lpips_{tag}", lpips)
-            ssim = compute_ssim(rgb_gt, rgb).mean()
-            self.log(f"val/ssim_{tag}", ssim)
+        # rgb_gt = batch["target"]["image"][0]
+        # for tag, rgb in zip(
+        #     ("val",), (rgb_softmax,)
+        # ):
+        #     psnr = compute_psnr(rgb_gt, rgb).mean()
+        #     self.log(f"val/psnr_{tag}", psnr)
+        #     lpips = compute_lpips(rgb_gt, rgb).mean()
+        #     self.log(f"val/lpips_{tag}", lpips)
+        #     ssim = compute_ssim(rgb_gt, rgb).mean()
+        #     self.log(f"val/ssim_{tag}", ssim)
 
+        tag= 'val'
+        rgb = rearrange(output_softmax.color, "b v c h w -> (b v) c h w")
+        rgb_gt = rearrange(batch["target"]["image"], "b v c h w -> (b v) c h w")
+
+        psnr = compute_psnr(rgb_gt, rgb).mean()
+        self.log(f"val/psnr_{tag}", psnr)
+        lpips = compute_lpips(rgb_gt, rgb).mean()
+        self.log(f"val/lpips_{tag}", lpips)
+        ssim = compute_ssim(rgb_gt, rgb).mean()
+        self.log(f"val/ssim_{tag}", ssim)
 
     @rank_zero_only
     def render_video_wobble(self, batch: BatchedExample) -> None:

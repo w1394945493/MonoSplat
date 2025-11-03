@@ -4,7 +4,7 @@ setproctitle("wys")
 
 import os
 # os.environ["CUDA_VISIBLE_DEVICES"] = "3,4,5,6"
-# os.environ["CUDA_VISIBLE_DEVICES"] = "7"
+os.environ["CUDA_VISIBLE_DEVICES"] = "4"
 # os.environ["COLUMNS"] = "60"
 from pathlib import Path
 import warnings
