@@ -326,8 +326,8 @@ class nuScenesDataset(Dataset):
 
         input_directions = torch.stack(input_directions)
         # todo：根据相机外参计算光线：即将像素光线方向从相机坐标系变换到世界坐标系
-        input_rays_o, input_rays_d = get_rays(
-            input_directions, input_c2ws, keepdim=True, normalize=False) # todo 返回值 input_rays_o: 光线起点；input_rays_d: 光线方向
+        # input_rays_o, input_rays_d = get_rays(
+        #     input_directions, input_c2ws, keepdim=True, normalize=False) # todo 返回值 input_rays_o: 光线起点；input_rays_d: 光线方向
         # todo: 生成世界坐标 -> 像素坐标的变换矩阵
         # prepare w2i for volume-gs
         input_w2is = []
