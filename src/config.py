@@ -11,9 +11,6 @@ from .model.decoder import DecoderCfg
 from .model.encoder import EncoderCfg
 from .model.model_wrapper import OptimizerCfg, TestCfg, TrainCfg
 
-# todo (wys 10.23)
-from typing import Union
-from .dataset.dataset_nuscences import DatasetNuScencesCfg
 
 @dataclass
 class CheckpointingCfg:
@@ -44,8 +41,7 @@ class TrainerCfg:
 class RootCfg: # todo：定义了整个项目所有配置的结构和类型
     wandb: dict
     mode: Literal["train", "test"]
-    # dataset: DatasetCfg
-    dataset: Union[DatasetCfg, DatasetNuScencesCfg]
+    dataset: DatasetCfg
     data_loader: DataLoaderCfg
     model: ModelCfg
     optimizer: OptimizerCfg

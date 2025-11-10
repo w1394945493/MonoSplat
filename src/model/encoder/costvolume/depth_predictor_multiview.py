@@ -150,11 +150,24 @@ class DepthPredictorMultiView(nn.Module):
         # )
         # todo (wys 10.22) 修改从本地定义dinov2_vits14
         self.vit_type = "vits"
-        from dinov2.dinov2.hub.backbones import _make_dinov2_model
-        model_url = '/home/lianghao/wangyushen/data/wangyushen/Weights/pretrained/dinov2_vits14_pretrain.pth'
 
-        # 创建模型架构
-        self.pretrained = _make_dinov2_model(arch_name="vit_small",pretrained=False)
+        # from dinov2.dinov2.hub.backbones import _make_dinov2_model
+        # # 创建模型架构
+        # self.pretrained = _make_dinov2_model(arch_name="vit_small",pretrained=False)
+        from dinov2.models.vision_transformer import vit_small
+        self.pretrained = vit_small(
+
+            img_size = 518,
+            patch_size = 14,
+            init_values = 1.0,
+            ffn_layer = "mlp",
+            block_chunks = 0,
+            # num_register_tokens=4, # vits14_reg4
+            num_register_tokens=0, # vits14
+            interpolate_antialias = False,
+            interpolate_offset = 0.1,
+            )
+        model_url = '/home/lianghao/wangyushen/data/wangyushen/Weights/pretrained/dinov2_vits14_pretrain.pth'
         state_dict = torch.load(model_url, map_location="cpu")
         self.pretrained.load_state_dict(state_dict, strict=True)
         self.pretrained.eval()

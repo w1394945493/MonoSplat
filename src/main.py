@@ -4,7 +4,7 @@ setproctitle("wys")
 
 import os
 # os.environ["CUDA_VISIBLE_DEVICES"] = "3,4,5,6"
-os.environ["CUDA_VISIBLE_DEVICES"] = "4"
+os.environ["CUDA_VISIBLE_DEVICES"] = "6"
 # os.environ["COLUMNS"] = "60"
 from pathlib import Path
 import warnings
@@ -25,25 +25,25 @@ from pytorch_lightning.strategies import DDPStrategy
 from pytorch_lightning.callbacks import TQDMProgressBar
 
 import sys
-sys.path.append('/home/lianghao/wangyushen/Projects/MonoSplat/')
-# ? -----------------------------------------#
-# ? 10.23 注释以下内容(限制的太严格了)
-# Configure beartype and jaxtyping.
-# with install_import_hook(
-#     ("src",), # todo：指定项目中的模块路径
-#     ("beartype", "beartype"), # todo python的运行时类型检查工具
-# ): #! beartype库：会在函数调用时严格检查参数类型
+# sys.path.append('/home/lianghao/wangyushen/Projects/MonoSplat/')
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from src.config import load_typed_root_config
-from src.dataset.data_module import DataModule
-from src.global_cfg import set_cfg
-from src.loss import get_losses
-from src.misc.LocalLogger import LocalLogger
-from src.misc.step_tracker import StepTracker
-from src.misc.wandb_tools import update_checkpoint_path
-from src.model.decoder import get_decoder
-from src.model.encoder import get_encoder
-from src.model.model_wrapper import ModelWrapper
+# Configure beartype and jaxtyping.
+with install_import_hook(
+    ("src",), # todo：指定项目中的模块路径
+    ("beartype", "beartype"), # todo python的运行时类型检查工具
+): #! beartype库：会在函数调用时严格检查参数类型
+
+    from src.config import load_typed_root_config
+    from src.dataset.data_module import DataModule
+    from src.global_cfg import set_cfg
+    from src.loss import get_losses
+    from src.misc.LocalLogger import LocalLogger
+    from src.misc.step_tracker import StepTracker
+    from src.misc.wandb_tools import update_checkpoint_path
+    from src.model.decoder import get_decoder
+    from src.model.encoder import get_encoder
+    from src.model.model_wrapper import ModelWrapper
 
 
 def cyan(text: str) -> str:
@@ -156,24 +156,15 @@ def train(cfg_dict: DictConfig):
     }
     model_wrapper = ModelWrapper(**model_kwargs)
 
-    # todo -------------------------#
-    # todo (10.22 wys) 数据集定义
-    if cfg.dataset.name == 're10k':
-        data_module = DataModule(
-            cfg.dataset, #! cfg.dataset.name: re10k
-            cfg.data_loader,
-            step_tracker,
-            global_rank=trainer.global_rank,
-        )
-    #? -----------------------------#
-    #? 增加了nuscences (wys 10.23)
-    elif cfg.dataset.name == 'nuscences':
-        from src.dataset.data_module_nuscences import DataModuleForNuScences
-        data_module = DataModuleForNuScences(
-            dataset_cfg=cfg.dataset,
-            data_loader_cfg=cfg.data_loader,
-            global_rank=trainer.global_rank,
-        )
+
+    data_module = DataModule(
+        cfg.dataset, 
+        cfg.data_loader,
+        step_tracker,
+        global_rank=trainer.global_rank,
+    )
+
+
 
     if cfg.mode == "train":
         strict_load = False

@@ -1,20 +1,22 @@
 # @package _global_
 
+# copy from dzp62442/depthsplat
 defaults:
-  - override /dataset: nuscences
-  - override /model/encoder: costvolume
+  - override /dataset: omniscene
+  - override /model/encoder: depthsplat
   - override /loss: [mse, lpips]
 
 wandb:
-  name: v7
-  tags: [nuScence, 224x400]
+  name: omniscene_224x400
+  tags: [omniscene, 224x400]
 
 data_loader:
   train:
-    batch_size: 14
+    batch_size: 1
 
 trainer:
-  max_steps: 300_001
+  max_steps: 100_001
+  num_nodes: 1
 
 # ----- Additional params for default best model customization
 model:
@@ -36,8 +38,11 @@ loss:
 
 dataset:
   image_shape: [224, 400]
+  roots: [datasets/omniscene]
   near: 0.5
   far: 100.
+  baseline_scale_bounds: false
+  make_baseline_1: false
 
 test:
   eval_time_skip_steps: 5

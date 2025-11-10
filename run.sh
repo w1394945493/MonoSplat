@@ -145,3 +145,4 @@ CUDA_VISIBLE_DEVICES=4,5,6,7 python /home/lianghao/wangyushen/Projects/MonoSplat
     test.compute_scores=true \
     wandb.mode=disabled \
     test.save_image=false \
+

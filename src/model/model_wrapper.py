@@ -303,78 +303,6 @@ class ModelWrapper(LightningModule):
             self.test_step_outputs[f"lpips"].append(
                 compute_lpips(rgb_gt, rgb).mean().item()
             )
-
-    def forward_test(self, batch, batch_idx=0):
-
-        #?：get_data(): 将数据移动到指定设备(gpu)
-        batch = self.get_data(batch)
-        # todo: 对数据进行修改，
-        batch: BatchedExample = self.data_shim(batch)
-        b, v, _, h, w = batch["target"]["image"].shape
-        assert b == 1 # todo：batch应为1
-
-        gaussians = self.encoder(
-            batch["context"],
-            self.global_step, # todo：0
-            deterministic=False,
-        )
-
-        output = self.decoder.forward(
-            gaussians,
-            batch["target"]["extrinsics"], # todo：目标图像相机内外参
-            batch["target"]["intrinsics"],
-            batch["target"]["near"],
-            batch["target"]["far"],
-            (h, w),
-            depth_mode=None, # todo None
-        ) # todo：output：imgs
-
-        (scene,) = batch["scene"]
-        name = get_cfg()["wandb"]["name"]
-        path = self.test_cfg.output_path / name
-        images_prob = output.color[0]
-        rgb_gt = batch["target"]["image"][0]
-
-        # todo ---------------------------#
-        # todo 可视化结果保存
-        # Save images.
-        if self.test_cfg.save_image:
-            for index, color in zip(batch["target"]["index"][0], images_prob):
-                save_image(color, path / scene / f"color/{index:0>6}.png")
-        # save video
-        if self.test_cfg.save_video:
-            frame_str = "_".join([str(x.item()) for x in batch["context"]["index"][0]])
-            save_video(
-                [a for a in images_prob],
-                path / "video" / f"{scene}_frame_{frame_str}.mp4",
-            )
-        # todo ---------------------------#
-        # todo 可视化结果保存
-        # compute scores
-        if self.test_cfg.compute_scores:
-            if batch_idx < self.test_cfg.eval_time_skip_steps:
-                self.time_skip_steps_dict["encoder"] += 1
-                self.time_skip_steps_dict["decoder"] += v
-            rgb = images_prob
-
-            if f"psnr" not in self.test_step_outputs:
-                self.test_step_outputs[f"psnr"] = []
-            if f"ssim" not in self.test_step_outputs:
-                self.test_step_outputs[f"ssim"] = []
-            if f"lpips" not in self.test_step_outputs:
-                self.test_step_outputs[f"lpips"] = []
-
-            self.test_step_outputs[f"psnr"].append(
-                compute_psnr(rgb_gt, rgb).mean().item()
-            )
-            self.test_step_outputs[f"ssim"].append(
-                compute_ssim(rgb_gt, rgb).mean().item()
-            )
-            self.test_step_outputs[f"lpips"].append(
-                compute_lpips(rgb_gt, rgb).mean().item()
-            )
-        return
-
     def on_test_end(self) -> None:
         name = get_cfg()["wandb"]["name"]
         out_dir = self.test_cfg.output_path / name
@@ -412,14 +340,6 @@ class ModelWrapper(LightningModule):
     @rank_zero_only
     def validation_step(self, batch, batch_idx):
         batch: BatchedExample = self.data_shim(batch)
-        # ? 评估仅单卡评估
-        # if self.global_rank == 0:
-        #     print(
-        #         f"validation step {self.global_step}; "
-        #         f"scene = {[a[:20] for a in batch['scene']]}; "
-        #         f"context = {batch['context']['index'].tolist()}" # todo 打印 输入视图的索引
-        #     )
-
         # Render Gaussians.
         b, _, _, h, w = batch["target"]["image"].shape
         # assert b == 1
