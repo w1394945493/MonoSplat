@@ -169,9 +169,9 @@ class DatasetOmniScene(Dataset):
 
     def __getitem__(self, index):
 
-        bin_token = self.bin_tokens[index]
+        bin_token = self.bin_tokens[index] # todo 如'scenee7ef871f77f44331aefdebc24ec034b7_bin010'
         with open(osp.join(self.data_root, self.data_version, "bin_infos_3.2m", bin_token + ".pkl"), "rb") as f:
-            bin_info = pkl.load(f)
+            bin_info = pkl.load(f) # todo dict(['token', 'scene_token', 'timestamp', 'location', 'description', 'timeofday', 'bin_length', 'sensor_info'])
 
         sensor_info_center = {sensor: bin_info["sensor_info"][sensor][0] for sensor in self.camera_types + ["LIDAR_TOP"]}
         # =================== Input views of this bin ===================== #
@@ -190,11 +190,11 @@ class DatasetOmniScene(Dataset):
 
         # ======= Render views from non-key frames for rendering losses ====== #
         output_img_paths, output_c2ws, output_w2cs = [], [], []
-        frame_num = len(bin_info["sensor_info"]["LIDAR_TOP"])
+        frame_num = len(bin_info["sensor_info"]["LIDAR_TOP"]) # todo: bin_info["sensor_info"]["LIDAR_TOP"]: 存放了该场景下LIDAR_TOP传感器所有帧信息
         assert frame_num >= 3, "only got {} frames for bin{}".format(frame_num, bin_token)
         rend_indices = [[1, 2]] * 6
 
-        for cam_id, cam in enumerate(self.camera_types):
+        for cam_id, cam in enumerate(self.camera_types):  # todo 取第二和第三
             indices = rend_indices[cam_id]
             for ind in indices:
                 info = copy.deepcopy(bin_info["sensor_info"][cam][ind])

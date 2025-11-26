@@ -180,7 +180,7 @@ class ModelWrapper(LightningModule):
         # todo 损失计算
         # Compute and log loss.
         total_loss = 0
-        for loss_fn in self.losses:
+        for loss_fn in self.losses: # todo MonoSplat只使用了MSE损失和LPIPS损失!
             loss = loss_fn.forward(output, batch, gaussians, self.global_step)
             self.log(f"loss/{loss_fn.name}", loss)
             total_loss = total_loss + loss
@@ -216,7 +216,7 @@ class ModelWrapper(LightningModule):
         # todo ---------------------------#
         # todo batch size获取
         batch: BatchedExample = self.data_shim(batch)
-        b, v, c, h, w = batch["target"]["image"].shape
+        b, v, c, h, w = batch["target"]["image"].shape # todo 对于omni-scene v=18
         # assert b == 1 # todo：bs只能为1
 
         # todo ---------------------------#
@@ -235,7 +235,7 @@ class ModelWrapper(LightningModule):
                 batch["target"]["intrinsics"],
                 batch["target"]["near"],
                 batch["target"]["far"],
-                (h, w),
+                (h, w), # (112,192)
                 depth_mode=None,
             ) # todo：output：imgs output.color.shape: (bs,V,3,h,w)
 

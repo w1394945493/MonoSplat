@@ -59,7 +59,8 @@ def render_cuda(
     gaussian_opacities: Float[Tensor, "batch gaussian"],
     scale_invariant: bool = True,
     use_sh: bool = True,
-) -> Float[Tensor, "batch 3 height width"]:
+) :
+# -> Float[Tensor, "batch 3 height width"]:
     assert use_sh or gaussian_sh_coefficients.shape[-1] == 1
 
     # Make sure everything is in a range where numerical issues don't appear.
@@ -79,7 +80,7 @@ def render_cuda(
     b, _, _ = extrinsics.shape
     h, w = image_shape
 
-    fov_x, fov_y = get_fov(intrinsics).unbind(dim=-1)
+    fov_x, fov_y = get_fov(intrinsics).unbind(dim=-1) # 归一化的结果
     tan_fov_x = (0.5 * fov_x).tan()
     tan_fov_y = (0.5 * fov_y).tan()
 
@@ -89,6 +90,7 @@ def render_cuda(
     full_projection = view_matrix @ projection_matrix
 
     all_images = []
+    all_depth = []
     # all_radii = []
     for i in range(b):
         # Set up a tensor for the gradients of the screen-space means.
@@ -107,7 +109,7 @@ def render_cuda(
             bg=background_color[i], # todo 背景颜色
             scale_modifier=1.0, # todo 高斯点大小
             viewmatrix=view_matrix[i],
-            projmatrix=full_projection[i],
+            projmatrix=full_projection[i], # 相机投影矩阵
             sh_degree=degree,
             campos=extrinsics[i, :3, 3],
 
@@ -129,7 +131,7 @@ def render_cuda(
         #     opacities=gaussian_opacities[i, ..., None],
         #     cov3D_precomp=gaussian_covariances[i, :, row, col],
         # )
-        image, _, _, _ = rasterizer(
+        image, radii, depth, alpha = rasterizer(
             means3D=gaussian_means[i], # todo 每个高斯的中心位置
             means2D=mean_gradients, # todo 新构建的全零张量
             shs=shs[i] if use_sh else None,
@@ -139,8 +141,9 @@ def render_cuda(
         )
 
         all_images.append(image)
+        all_depth.append(depth)
         # all_radii.append(radii)
-    return torch.stack(all_images)
+    return torch.stack(all_images), torch.stack(all_depth)
 
 
 def render_cuda_orthographic(

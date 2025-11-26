@@ -117,15 +117,15 @@ class EncoderCostVolume(Encoder[EncoderCostVolumeCfg]):
         b, v, _, h, w = context["image"].shape # (bs,v,c,h,w) h:256,w:256
 
         # Sample depths from the resulting features.
-        gpp = self.cfg.gaussians_per_pixel # gpp：1
+        gpp = self.cfg.gaussians_per_pixel # gpp：1 # todo 每个像素的高斯：1
         depths, densities, raw_gaussians = self.depth_predictor(
             context["image"],
             context["intrinsics"],
             context["extrinsics"],
             context["near"],
             context["far"],
-            gaussians_per_pixel=gpp, # 每个像素的高斯
-            deterministic=deterministic,
+            gaussians_per_pixel=gpp, # todo 每个像素的高斯
+            deterministic=deterministic, # todo False
         ) # todo depths: (bs,v,h*w,1,1) densitites: (bs,v,h*w,1,1) raw_gaussians: (bs,v,h*w,84) 深度 不透明度 原始高斯
 
         # Convert the features and depths into Gaussians.

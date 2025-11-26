@@ -4,7 +4,8 @@
 defaults:
   - override /dataset: omniscene
   - override /model/encoder: costvolume
-  - override /loss: [mse, lpips]
+  - override /loss: [mse, lpips] # todo 损失：包括 mse和lpips
+  # - override /loss: [mse, lpips, depth] # todo wys 11.24
 
 wandb:
   name: omniscene_112x200

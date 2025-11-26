@@ -37,7 +37,7 @@ def load_info(info):  # TODO: 似乎不应该再 flip_yz
     # flip_yz[2, 2] = -1
     # c2w = c2w@flip_yz
 
-    lidar2cam_r = np.linalg.inv(info["sensor2lidar_rotation"]) # (3 3) 
+    lidar2cam_r = np.linalg.inv(info["sensor2lidar_rotation"]) # (3 3)
     lidar2cam_t = info["sensor2lidar_translation"] @ lidar2cam_r.T # (3,)
     w2c = np.eye(4)
     w2c[:3, :3] = lidar2cam_r.T
@@ -72,7 +72,7 @@ def load_conditions(img_paths, reso, is_input=False, load_rel_depth=False):
         param_path = param_path.replace("sweeps", "sweeps_param_small")
         param_path = param_path.replace(".jpg", ".json")
         param = json.load(open(param_path))
-        ck = np.array(param["camera_intrinsic"])
+        ck = np.array(param["camera_intrinsic"]) # 112x200下的相机内参
 
         # img
         img_path = img_path.replace("samples", "samples_small")

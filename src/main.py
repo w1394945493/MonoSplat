@@ -158,7 +158,7 @@ def train(cfg_dict: DictConfig):
 
 
     data_module = DataModule(
-        cfg.dataset, 
+        cfg.dataset,
         cfg.data_loader,
         step_tracker,
         global_rank=trainer.global_rank,
@@ -169,7 +169,7 @@ def train(cfg_dict: DictConfig):
     if cfg.mode == "train":
         strict_load = False
         # todo 加载单目深度模型
-        # only load monodepth
+        # only load monodepth # todo only load monodepth
         if cfg.checkpointing.pretrained_monodepth is not None:
             pretrained_model = torch.load(cfg.checkpointing.pretrained_monodepth, map_location='cpu')
             if 'state_dict' in pretrained_model:

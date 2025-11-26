@@ -43,7 +43,21 @@ class DecoderSplattingCUDA(Decoder[DecoderSplattingCUDACfg]):
     ) -> DecoderOutput:
         b, v, _, _ = extrinsics.shape
         # todo 这里调用 GaussianRasterizer  高斯光栅化器
-        color = render_cuda(
+        # color = render_cuda(
+        #     rearrange(extrinsics, "b v i j -> (b v) i j"), # todo 相机外参
+        #     rearrange(intrinsics, "b v i j -> (b v) i j"), # todo 相机内参
+        #     rearrange(near, "b v -> (b v)"), # todo 深度图近距离范围
+        #     rearrange(far, "b v -> (b v)"), # todo 深度图近距离范围
+        #     image_shape, # todo 图像高/宽
+        #     repeat(self.background_color, "c -> (b v) c", b=b, v=v),
+
+        #     # todo 高斯点相关
+        #     repeat(gaussians.means, "b g xyz -> (b v) g xyz", v=v), # todo means3D(3维) 0-2
+        #     repeat(gaussians.covariances, "b g i j -> (b v) g i j", v=v),
+        #     repeat(gaussians.harmonics, "b g c d_sh -> (b v) g c d_sh", v=v),
+        #     repeat(gaussians.opacities, "b g -> (b v) g", v=v),
+        # )
+        color,depth = render_cuda(
             rearrange(extrinsics, "b v i j -> (b v) i j"), # todo 相机外参
             rearrange(intrinsics, "b v i j -> (b v) i j"), # todo 相机内参
             rearrange(near, "b v -> (b v)"), # todo 深度图近距离范围

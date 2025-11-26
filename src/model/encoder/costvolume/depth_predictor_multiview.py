@@ -154,6 +154,7 @@ class DepthPredictorMultiView(nn.Module):
         # from dinov2.dinov2.hub.backbones import _make_dinov2_model
         # # 创建模型架构
         # self.pretrained = _make_dinov2_model(arch_name="vit_small",pretrained=False)
+
         from dinov2.models.vision_transformer import vit_small
         self.pretrained = vit_small(
 
@@ -173,20 +174,21 @@ class DepthPredictorMultiView(nn.Module):
         self.pretrained.eval()
 
         del self.pretrained.mask_token  # unused
-        for param in self.pretrained.parameters(): # todo monosplat中，有冻结操作
-            param.requires_grad = False
+        for param in self.pretrained.parameters():
+            param.requires_grad = False # todo 冻结深度预测头
 
         self.intermediate_layer_idx = {
             "vits": [2, 5, 8, 11],
             "vitb": [2, 5, 8, 11],
             "vitl": [4, 11, 17, 23],
         }
+        # todo
         self.depth_head = DPTHead(self.pretrained.embed_dim,
                                   features=feature_channels,
                                   use_bn=False,
                                   out_channels=[48, 96, 192, 384],
                                   use_clstoken=False)
-        for param in self.depth_head.parameters():
+        for param in self.depth_head.parameters(): #? 为啥DPT Head也冻结了
             param.requires_grad = False
 
         self.cost_head = CostHead(self.pretrained.embed_dim,
@@ -203,9 +205,9 @@ class DepthPredictorMultiView(nn.Module):
             ffn_dim_expansion=ffn_dim_expansion,
         )
 
-        # Cost volume refinement
+        # Cost volume refinement # todo 代价体细化模块 corr_refine_net和regressor_residual
         input_channels = num_depth_candidates + feature_channels * 2
-        channels = self.regressor_feat_dim
+        channels = self.regressor_feat_dim # todo 128
         self.corr_refine_net = nn.Sequential(
             nn.Conv2d(input_channels, channels, 3, 1, 1),
             nn.GroupNorm(8, channels),
@@ -228,7 +230,7 @@ class DepthPredictorMultiView(nn.Module):
             # cost volume u-net skip connection
         self.regressor_residual = nn.Conv2d(input_channels, num_depth_candidates, 1, 1, 0)
 
-        # Depth estimation: project features to get softmax based coarse depth
+        # Depth estimation: project features to get softmax based coarse depth # todo 深度估计模块
         self.depth_head_lowres = nn.Sequential(
             nn.Conv2d(num_depth_candidates, num_depth_candidates * 2, 3, 1, 1),
             nn.GELU(),
@@ -236,10 +238,10 @@ class DepthPredictorMultiView(nn.Module):
         )
 
         # # CNN-based feature upsampler
-        self.proj_feature_mv = nn.Conv2d(feature_channels, depth_unet_feat_dim, 1, 1)
-        self.proj_feature_mono = nn.Conv2d(feature_channels, depth_unet_feat_dim, 1, 1)
+        self.proj_feature_mv = nn.Conv2d(feature_channels, depth_unet_feat_dim, 1, 1) # todo
+        self.proj_feature_mono = nn.Conv2d(feature_channels, depth_unet_feat_dim, 1, 1) # todo
 
-        # Depth refinement: 2D U-Net
+        # Depth refinement: 2D U-Net # todo
         input_channels = depth_unet_feat_dim*2 + 3 + 1 + 1 + 1
         channels = depth_unet_feat_dim
         self.refine_unet = nn.Sequential(
@@ -294,9 +296,9 @@ class DepthPredictorMultiView(nn.Module):
 
     def forward(
         self,
-        images,
+        images, # (b v 3 h w)
         intrinsics, # todo 相机内参矩阵：(3,3)：单位不是像素(omni-scene中内参矩阵单位是像素)
-        extrinsics, # todo 相机外参矩阵：(4,4)
+        extrinsics, # todo 相机外参矩阵：(4,4) [front,f_right,f_left,back,b_left,b_right]
         near, # todo near、far：深度范围
         far,
         gaussians_per_pixel=1,
@@ -306,11 +308,11 @@ class DepthPredictorMultiView(nn.Module):
         # todo 1) 选取参考视角：
         num_reference_views = 1
         # find nearest idxs
-        cam_origins = extrinsics[:, :, :3, -1]  # [b, v, 3]
+        cam_origins = extrinsics[:, :, :3, -1]  # [b, v, 3] # todo 相机外参：extrinsics(b,v,4,4) -> 取出相机位置
         distance_matrix = torch.cdist(cam_origins, cam_origins, p=2)  # [b, v, v] # todo torch.cdist: 计算相机位置之间的欧式距离
-        _, idx = torch.topk(distance_matrix, num_reference_views + 1, largest=False, dim=2) # [b, v, m+1] # todo 选择最近的视角作为参考
+        _, idx = torch.topk(distance_matrix, num_reference_views + 1, largest=False, dim=2) # [b, v, m+1] # todo 除去自身选择最近的视角作为参考
 
-        # first normalize images
+        # first normalize images: 标准化
         images = self.normalize_images(images) # todo 对输入图像进行标准化处理(均值/方差归一化) (bs,v,3,h,w)
         b, v, _, ori_h, ori_w = images.shape
 
@@ -323,24 +325,27 @@ class DepthPredictorMultiView(nn.Module):
         # todo self.pretrained: 冻结的单目深度基础模型。采用分层特征提取策略，从单目深度编码器的中间层获取多尺度特征表示
         features = self.pretrained.get_intermediate_layers(concat,
                                                            self.intermediate_layer_idx[self.vit_type],
-                                                           return_class_token=True)
+                                                           return_class_token=True)  # 4 ([bv HxW/196 C] [bv C])  112 /14 x 182 /14 = 8 x 13 = 104
         # todo self.depth_head:单目先验提取 (bv,64,h,w)
         # new decoder：features_mono: (bv,64,h,w) disps_rel: (bv,1,H,W)
-        features_mono, disps_rel = self.depth_head(features, patch_h=resize_h // 14, patch_w=resize_w // 14) # todo
+        features_mono, disps_rel = self.depth_head(features, patch_h=resize_h // 14, patch_w=resize_w // 14) # (bv c 64, 104)   8 x 8  x 13 x 8 = 64 x 104
+
+
         # todo 采用DPT架构，用于将多尺度特征整合为统一表示：即多尺度特征融合，聚合后的特征同时捕获细粒度几何细节和全局场景理解
-        features_mv = self.cost_head(features, patch_h=resize_h // 14, patch_w=resize_w // 14) # todo features_mv:
+        features_mv = self.cost_head(features, patch_h=resize_h // 14, patch_w=resize_w // 14) # todo features_mv: (bv c 64 ) # 8 x 8 x 13 x 8 = 64 x 104
 
         # todo -----------------------#
         # todo 3) 多视角特征增强：(3.1.1节)
-        features_mv = F.interpolate(features_mv, (64, 64), mode="bilinear", align_corners=True) # todo (bv,c,64,64)
+        features_mv = F.interpolate(features_mv, (64, 64), mode="bilinear", align_corners=True) # todo (bv,c,64,64) # 64 x 104 -> 64 x 64
         features_mv = mv_feature_add_position(features_mv, 2, 64) # todo 增加位置编码
         features_mv_list = list(torch.unbind(rearrange(features_mv, "(b v) c h w -> b v c h w", b=b, v=v), dim=1))
         features_mv_list = self.transformer(
             features_mv_list,
             attn_num_splits=2,
             nn_matrix=idx,
-        )
+        ) # todo Transformer编码
         features_mv = rearrange(torch.stack(features_mv_list, dim=1), "b v c h w -> (b v) c h w")  # [BV, C, H, W]
+
         # todo -----------------------#
         # todo：高斯集成预测(3.2节)：多视图特征可以实现用于高斯参数预测的代价体构建，但是在遮挡、无纹理以及高光等场景下存在局限性，
         # todo：提出的集成高斯预测方法，将来自深度基础模型丰富的单目特征融入到代价体计算以及后续的高斯参数预测过程中，有效利用几何先验信息，实现在多样复杂条件下更鲁棒的高斯参数预测
@@ -351,13 +356,13 @@ class DepthPredictorMultiView(nn.Module):
         features_mv_warped, intr_warped, poses_warped = (
             prepare_feat_proj_data_lists(
                 rearrange(features_mv, "(b v) c h w -> b v c h w", v=v, b=b),
-                intrinsics,
-                extrinsics,
-                num_reference_views=num_reference_views, # todo num_reference_views: 参考视图数量
-                idx=idx)
+                intrinsics, # (b v 3 3)
+                extrinsics, # (b v 4 4)
+                num_reference_views=num_reference_views,
+                idx=idx) # todo 外参只做格式调整；内参：是归一化的结果，
         )
         # todo 根据预定义的深度范围(near ~ far)，采用一组均匀的深度值
-        min_disp = rearrange(1.0 / far.clone().detach(), "b v -> (b v) ()")
+        min_disp = rearrange(1.0 / far.clone().detach(), "b v -> (b v) ()") # ((b v) 1)
         max_disp = rearrange(1.0 / near.clone().detach(), "b v -> (b v) ()")
         disp_range_norm = torch.linspace(0.0, 1.0, self.num_depth_candidates).to(min_disp.device) # todo num_depth_candidates候选深度数量：128
         disp_candi_curr = (min_disp + disp_range_norm.unsqueeze(0) * (max_disp - min_disp)).type_as(features_mv)
@@ -366,6 +371,7 @@ class DepthPredictorMultiView(nn.Module):
         raw_correlation_in = []
         for i in range(num_reference_views):
             # todo 根据采样深度和外参将特征反投影到三维空间，再通过相机矩阵将三维点投影回2D，通过几何变换，将邻近视图对齐到参考视图
+            # todo intr_warped poses_warped: 这里会用到
             features_mv_warped_i = warp_with_pose_depth_candidates( # todo：像素网格 -> (根据外参) 3D -> (根据内参) -> 2D -> 将图像特征重投影
                 features_mv_warped[:, i, :, :, :], # todo 输入图像特征图 (B,C,H,W)
                 intr_warped[:, i, :, :], # todo 相机内参 (B,3,3) 用于将3D世界坐标变换到2D图像坐标
@@ -392,7 +398,7 @@ class DepthPredictorMultiView(nn.Module):
         pdf_max = F.interpolate(pdf_max, (ori_h, ori_w), mode="bilinear", align_corners=True)
         disps_metric_fullres = F.interpolate(disps_metric, (ori_h, ori_w), mode="bilinear", align_corners=True)
         # todo -----------------------#
-        # todo 6) 通过网络来整合优化后的代价体、单目特征和多视图特征，动机：
+        # todo 6) 通过网络来整合优化后的代价体、单目特征和多视图特征
         # feature refinement
         features_mv_in_fullres = F.interpolate(features_mv, (ori_h, ori_w), mode="bilinear", align_corners=True) # todo 通过双线性插值对多视图特征进行上采样
         features_mv_in_fullres = self.proj_feature_mv(features_mv_in_fullres)
@@ -444,4 +450,4 @@ class DepthPredictorMultiView(nn.Module):
         )
 
         raw_gaussians = rearrange(raw_gaussians, "(b v) c h w -> b v (h w) c", v=v, b=b)
-        return depths, densities, raw_gaussians
+        return depths, densities, raw_gaussians # (b v n 1 1) (b v n 1 1) (b v n 84)
